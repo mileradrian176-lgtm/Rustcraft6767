@@ -225,9 +225,12 @@ pub(crate) async fn download_all(
     files: Vec<Fetch>,
     report: &(dyn Fn(u32, u32, &str) + Send + Sync),
 ) -> Result<(), String> {
+    // Size alone is not enough: a damaged file can have the expected
+    // length and still be unusable. Verify Mojang's SHA-1 for cached objects
+    // so later launches repair broken sound, music, and other assets.
     let missing: Vec<Fetch> = files
         .into_iter()
-        .filter(|file| !std::fs::metadata(&file.path).is_ok_and(|m| m.len() == file.size))
+        .filter(|file| !file_matches(file))
         .collect();
     let total = missing.len() as u32;
     let total_mb = missing.iter().map(|f| f.size).sum::<u64>() as f64 / 1048576.0;
@@ -265,6 +268,19 @@ pub(crate) async fn download_all(
         }
     }
     Ok(())
+}
+
+fn file_matches(file: &Fetch) -> bool {
+    let Ok(metadata) = std::fs::metadata(&file.path) else {
+        return false;
+    };
+    if metadata.len() != file.size {
+        return false;
+    }
+    let Ok(bytes) = std::fs::read(&file.path) else {
+        return false;
+    };
+    file.hash.of(&bytes) == file.expected
 }
 
 fn object_path(objects_dir: &Path, hash: &str) -> PathBuf {
