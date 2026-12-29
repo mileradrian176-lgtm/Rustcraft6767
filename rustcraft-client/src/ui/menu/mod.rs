@@ -140,7 +140,12 @@ fn default_fov() -> u32 {
 }
 
 fn default_max_framerate() -> u32 {
-    120
+    // Keep mobile GPUs and thermals under control on first launch. Players
+    // can raise the cap in Video Settings.
+    #[cfg(target_os = "android")]
+    { 60 }
+    #[cfg(not(target_os = "android"))]
+    { 120 }
 }
 
 /// Top of the Max Framerate slider, where the cap is disabled (matching
@@ -209,7 +214,26 @@ fn default_japanese_glyph_variants() -> bool {
 }
 
 fn default_chunk_detail() -> u32 {
-    CHUNK_DETAIL_OFF
+    // Start Android with distant chunk LOD enabled; the in-game slider can
+    // still be set to Off for full detail.
+    #[cfg(target_os = "android")]
+    { 16 }
+    #[cfg(not(target_os = "android"))]
+    { CHUNK_DETAIL_OFF }
+}
+
+fn default_render_distance() -> u32 {
+    #[cfg(target_os = "android")]
+    { 8 }
+    #[cfg(not(target_os = "android"))]
+    { 12 }
+}
+
+fn default_simulation_distance() -> u32 {
+    #[cfg(target_os = "android")]
+    { 8 }
+    #[cfg(not(target_os = "android"))]
+    { 12 }
 }
 
 fn default_volume() -> f32 {
@@ -221,9 +245,9 @@ impl Default for Settings {
         Self {
             key_bindings: KeyBindings::default(),
             gui_scale: 0,
-            render_distance: 12,
-            chunk_detail: CHUNK_DETAIL_OFF,
-            simulation_distance: 12,
+            render_distance: default_render_distance(),
+            chunk_detail: default_chunk_detail(),
+            simulation_distance: default_simulation_distance(),
             fov: 70,
             fov_effect_scale: 1.0,
             damage_tilt_strength: 1.0,
