@@ -398,7 +398,7 @@ fn extract_assets(jar: &[u8], out: &Path, report: &dyn Fn(u32, u32)) -> Result<(
 mod tests {
     use std::io::Write;
 
-    use super::{Hash, extract_assets, is_installed, write_atomic};
+    use super::{Fetch, Hash, extract_assets, file_matches, is_installed, write_atomic};
 
     pub(crate) fn temp_dir(label: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!("rustcraft-install-{label}-{}", std::process::id()))
@@ -429,6 +429,28 @@ mod tests {
             Hash::Sha1.of(b"abc"),
             "a9993e364706816aba3e25717850c26c9cd0d89d"
         );
+    }
+
+    #[test]
+    fn cached_assets_with_wrong_contents_are_rejected_even_at_the_right_size() {
+        let dir = temp_dir("asset-hash");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("sound.ogg");
+        let good = b"valid sound bytes";
+        std::fs::write(&path, good).unwrap();
+        let file = Fetch {
+            url: String::new(),
+            path: path.clone(),
+            size: good.len() as u64,
+            expected: Hash::Sha1.of(good),
+            hash: Hash::Sha1,
+        };
+        assert!(file_matches(&file));
+        std::fs::write(&path, b"broken sound bytes").unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), file.size);
+        assert!(!file_matches(&file));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
