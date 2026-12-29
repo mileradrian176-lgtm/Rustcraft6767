@@ -27,6 +27,9 @@ from fetch_openal import REPO_ROOT, Unreachable, download_verified, read_manifes
 
 WORK_DIR = REPO_ROOT / "target" / "openal-soft"
 ANDROID_CMAKE_VERSION = "3.22.1"
+# OpenAL Soft 1.25.1 has an experimental Android Oboe backend. Pin the
+# matching Google Oboe source instead of silently falling back to OpenSL ES.
+OBOE_TAG = "1.9.3"
 # The APK's minSdk.
 ANDROID_PLATFORM = "android-29"
 # The app's MinimumOSVersion.
@@ -75,6 +78,24 @@ def fetch_source(tag, expected_sha256):
     return source
 
 
+def fetch_oboe_source():
+    """Fetch the pinned Google Oboe source required by OpenAL Soft on Android."""
+    source = WORK_DIR / f"oboe-{OBOE_TAG}"
+    if source.is_dir() and (source / "CMakeLists.txt").is_file():
+        return source
+    shutil.rmtree(source, ignore_errors=True)
+    subprocess.run(
+        [
+            "git", "clone", "--depth", "1", "--branch", OBOE_TAG,
+            "https://github.com/google/oboe.git", source,
+        ],
+        check=True,
+    )
+    if not (source / "CMakeLists.txt").is_file():
+        raise SystemExit(f"Oboe {OBOE_TAG} checkout is incomplete: {source}")
+    return source
+
+
 def android_build():
     """CMake and its flags."""
     cmake_bin = env_path("ANDROID_HOME") / "cmake" / ANDROID_CMAKE_VERSION / "bin"
@@ -106,6 +127,12 @@ def build(source, tag, platform):
     cmake, flags = (
         android_build() if platform == "android" else ios_build(IOS_SDKS[platform])
     )
+    if platform == "android":
+        oboe_source = fetch_oboe_source()
+        flags.extend([
+            f"-DOBOE_SOURCE={oboe_source}",
+            "-DALSOFT_REQUIRE_OBOE=ON",
+        ])
     build_dir = WORK_DIR / f"build-{tag}-{platform}"
     subprocess.run(
         [
