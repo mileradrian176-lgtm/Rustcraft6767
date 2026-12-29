@@ -921,6 +921,7 @@ impl Translation {
                 .then(|| required_id(native, Phase::Login, Direction::Serverbound, "hello")),
             // Only protocols before the session-id field was introduced need padding.
             // 26.3 (777) already carries the UUID; padding it leaves 16 unread bytes.
+            // Protocol 777 (26.3) already carries the session UUID.
             login_session_pad: matches!(protocol, 763..=767 | 775),
             v775: (protocol <= 775).then(|| Ids775 {
                 game_login_id: id(Phase::Game, "login"),
