@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
     paths:
+      - ".github/workflows/android-apk.yml"
+      - ".github/actions/setup-rust/**"
       - "rustcraft-android/**"
       - "rustcraft-client/**"
       - "rustcraft-auth/**"
@@ -19,14 +21,24 @@ on:
       - "justfile"
       - "rust-toolchain.toml"
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out source and submodules
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
-          submodules: recursive
+          submodules: true
+
+      # Match the repository's own CI setup: nightly Rust, Vulkan SDK,
+      # just, and the Linux libraries used by the client.
+      - name: Set up Rust and native dependencies
+        uses: ./.github/actions/setup-rust
+        with:
+          cache-key: android-apk
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -46,15 +58,10 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
-      - name: Install Rust Android target
+      - name: Add Android Rust target and cargo-ndk
         run: |
           rustup target add aarch64-linux-android
-          cargo install cargo-ndk --locked
-
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y just ninja-build python3
+          cargo install cargo-ndk@4.1.2 --locked
 
       - name: Build ARM64 debug APK
         run: just android-build
