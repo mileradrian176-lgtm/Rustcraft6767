@@ -62,7 +62,7 @@ keyboard opens while a text field has focus, and Back works as Escape.
 
 ## Limitations
 
-- No singleplayer: the embedded server is off on Android.
+- Singleplayer runs an embedded server on the phone; world generation and chunk loading can be demanding on lower-end devices.
 - The keyboard can cover the field being typed in: NativeActivity doesn't
   resize the window for it.
 - The emulator's Vulkan is translated to the Mac's GPU, so rendering bugs
