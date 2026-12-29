@@ -1,5 +1,11 @@
 name: Android ARM64 APK
 
+# Keep Android signing-key creation serialized so two first-time builds
+# cannot race to create different keys for the same cache entry.
+concurrency:
+  group: rustcraft-android-apk-signing
+  cancel-in-progress: false
+
 on:
   workflow_dispatch:
   push:
@@ -39,6 +45,29 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           cache-key: android-apk
+
+      # Gradle's default debug keystore is otherwise regenerated on every
+      # fresh GitHub-hosted runner, which makes Android reject app updates.
+      - name: Restore persistent Android debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: rustcraft-android-debug-signing-v1
+
+      - name: Create Android debug signing key if needed
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
