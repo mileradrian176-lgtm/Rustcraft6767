@@ -135,19 +135,32 @@ pub async fn install(
     let index: AssetIndexJson =
         serde_json::from_slice(&index_bytes).map_err(|e| format!("Asset index: {e}"))?;
     let objects_dir = assets_dir.join("objects");
-    let objects = index
-        .objects
-        .values()
-        .map(|obj| Fetch {
+    // Download ordinary assets first, then run a dedicated sound/music
+    // pass. Keeping audio separate makes the boot screen explicitly show
+    // that Minecraft's OGG files are being checked and repaired before launch.
+    let mut objects = Vec::with_capacity(index.objects.len());
+    let mut audio_objects = Vec::new();
+    for (key, obj) in &index.objects {
+        let file = Fetch {
             url: format!("{RESOURCES_BASE_URL}/{}/{}", &obj.hash[..2], obj.hash),
             path: object_path(&objects_dir, &obj.hash),
             size: obj.size,
             expected: obj.hash.clone(),
             hash: Hash::Sha1,
-        })
-        .collect();
+        };
+        if key.starts_with("minecraft/sounds/") {
+            audio_objects.push(file);
+        } else {
+            objects.push(file);
+        }
+    }
     download_all(http, objects, &report).await?;
-    // After the objects, so an index on disk means they're all there.
+    report(0, audio_objects.len() as u32, "Checking Minecraft sound and music assets...");
+    let audio_report = |done, total, status: &str| {
+        report(done, total, &format!("Sound and music: {status}"));
+    };
+    download_all(http, audio_objects, &audio_report).await?;
+    // After all assets, so an index on disk means they're all there.
     write_atomic(&index_path(assets_dir, version), &index_bytes).await?;
 
     let out = extracted_dir(versions_dir, version);
