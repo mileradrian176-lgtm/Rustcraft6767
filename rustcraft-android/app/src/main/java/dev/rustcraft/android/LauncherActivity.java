@@ -1,6 +1,7 @@
 package dev.rustcraft.android;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
@@ -131,7 +132,7 @@ public final class LauncherActivity extends Activity {
         status.setPadding(0, dp(12), 0, 0);
         content.addView(status, matchWrap());
 
-        launch.setOnClickListener(v -> launchSelectedVersion());
+        launch.setOnClickListener(v -> confirmAssetDownload());
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -139,6 +140,17 @@ public final class LauncherActivity extends Activity {
         setContentView(scroll);
     }
 
+    private void confirmAssetDownload() {
+        String version = (String) versionSpinner.getSelectedItem();
+        if (version == null) return;
+
+        new AlertDialog.Builder(this)
+            .setTitle("Prepare Minecraft " + version + "?")
+            .setMessage("Rustcraft needs Minecraft's official assets from Mojang, including sound files and music. On a first install, the selected version's assets are downloaded automatically before entering the game. This needs an internet connection and may take a while. Continue?")
+            .setNegativeButton("NOT NOW", (dialog, which) -> dialog.dismiss())
+            .setPositiveButton("CONTINUE & DOWNLOAD", (dialog, which) -> launchSelectedVersion())
+            .show();
+    }
     private void launchSelectedVersion() {
         String version = (String) versionSpinner.getSelectedItem();
         if (version == null || !Arrays.asList(SUPPORTED_VERSIONS).contains(version)) {
