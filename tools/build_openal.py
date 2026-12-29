@@ -180,7 +180,7 @@ def main():
     out = Path(args.out_dir) / PRODUCTS[args.platform]
     # Kept out of the output directory, which gets packed into the app.
     stamp = WORK_DIR / f"staged-{args.platform}"
-    staged = f"{tag} {out.resolve()}"
+    staged = f"{tag} {out.resolve()} oboe={OBOE_TAG if args.platform == 'android' else 'n/a'}"
     if out.exists() and stamp.is_file() and stamp.read_text() == staged:
         print(f"{out} is already OpenAL Soft {tag}")
         return
