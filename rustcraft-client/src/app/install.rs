@@ -50,7 +50,12 @@ impl Install {
     /// The boot screen's work, or `None` when the normal startup can go
     /// straight ahead. The job starts once the window is up.
     pub fn new(core: &AppCore, update: bool) -> Option<Self> {
-        let needs_assets = !core.data_dirs.is_installed(&core.version);
+        // Android installations can be interrupted or have assets removed
+        // by storage cleaners. Re-run the installer on each Android launch:
+        // it verifies cached Mojang hashes and only downloads damaged/missing
+        // objects. The extracted client jar is not downloaded again.
+        let needs_assets = cfg!(target_os = "android")
+            || !core.data_dirs.is_installed(&core.version);
         let job = match (update, needs_assets) {
             (true, _) => Job::Update,
             (false, true) => Job::Assets,
