@@ -10,6 +10,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -33,6 +34,7 @@ import java.util.List;
 public final class LauncherActivity extends Activity {
     private static final String PREFS = "rustcraft_launcher";
     private static final String KEY_VERSION = "selected_version";
+    private static final String KEY_USERNAME = "local_username";
 
     // Keep this list in sync with rustcraft-protocol/src/version.rs.
     // 1.11.2 and 1.9 are intentionally omitted: their protocol translation
@@ -47,6 +49,7 @@ public final class LauncherActivity extends Activity {
     };
 
     private Spinner versionSpinner;
+    private EditText usernameInput;
     private TextView status;
 
     @Override
@@ -97,28 +100,40 @@ public final class LauncherActivity extends Activity {
         int selected = Arrays.asList(SUPPORTED_VERSIONS).indexOf(savedVersion);
         versionSpinner.setSelection(selected >= 0 ? selected : 0);
 
-        TextView graphics = new TextView(this);
-        graphics.setText("GRAPHICS API\nVulkan (currently the only implemented renderer)");
-        graphics.setTextSize(14);
-        graphics.setPadding(0, dp(12), 0, dp(12));
-        content.addView(graphics, matchWrap());
+        TextView accountLabel = new TextView(this);
+        accountLabel.setText("PLAYER NAME");
+        accountLabel.setTextSize(13);
+        accountLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        content.addView(accountLabel, matchWrap());
 
-        TextView scale = new TextView(this);
-        scale.setText("RENDER SCALE\nNative resolution. Adjustable render scaling is not implemented yet.");
-        scale.setTextSize(14);
-        scale.setPadding(0, dp(8), 0, dp(16));
-        content.addView(scale, matchWrap());
+        usernameInput = new EditText(this);
+        usernameInput.setSingleLine(true);
+        usernameInput.setHint("Local player name");
+        usernameInput.setText(getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString(KEY_USERNAME, "Player"));
+        usernameInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+            | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        LinearLayout.LayoutParams usernameParams = matchWrap();
+        usernameParams.topMargin = dp(6);
+        usernameParams.bottomMargin = dp(12);
+        content.addView(usernameInput, usernameParams);
 
-        TextView unavailable = new TextView(this);
-        unavailable.setText("Older versions requested: 1.11.2 and 1.9 are not supported by this build yet. They need protocol translation and version data; adding them to the menu alone would not make them playable.");
-        unavailable.setTextSize(13);
-        content.addView(unavailable, matchWrap());
+        TextView accountInfo = new TextView(this);
+        accountInfo.setText("ACCOUNT: Local/offline. Rustcraft also has optional Microsoft sign-in in its in-game account menu. Ely.by is not integrated yet.");
+        accountInfo.setTextSize(13);
+        accountInfo.setPadding(0, 0, 0, dp(14));
+        content.addView(accountInfo, matchWrap());
 
-        TextView performance = new TextView(this);
-        performance.setText("MOBILE PERFORMANCE\nFresh Android settings start at 8-chunk render distance, 8-chunk simulation distance, distant chunk LOD at 16 chunks, and a 60 FPS cap. You can change these in Video Settings. Existing rendering already includes GPU chunk frustum culling, cave/section occlusion, entity frustum-and-distance culling, and block-face occlusion.");
-        performance.setTextSize(13);
-        performance.setPadding(0, dp(16), 0, 0);
-        content.addView(performance, matchWrap());
+        TextView settingsInfo = new TextView(this);
+        settingsInfo.setText("GAME SETTINGS\nGraphics, controls, sound, render distance and other supported options are managed in Rustcraft's own Options menu after launch. Android starts with a mobile-friendly 8-chunk distance and 60 FPS cap.");
+        settingsInfo.setTextSize(14);
+        settingsInfo.setPadding(0, dp(8), 0, dp(8));
+        content.addView(settingsInfo, matchWrap());
+
+        TextView versionsInfo = new TextView(this);
+        versionsInfo.setText("The list contains versions supported by this Rustcraft build. 1.11.2 and 1.9 are not available yet.");
+        versionsInfo.setTextSize(12);
+        content.addView(versionsInfo, matchWrap());
 
         Button launch = new Button(this);
         launch.setText("LAUNCH RUSTCRAFT");
@@ -159,9 +174,15 @@ public final class LauncherActivity extends Activity {
         }
 
         try {
-            writeSelectedVersion(version);
+            String username = usernameInput.getText().toString().trim();
+            if (!username.matches("[A-Za-z0-9_]{1,16}")) {
+                usernameInput.setError("Use 1–16 letters, numbers or underscores");
+                return;
+            }
+            writeLaunchSettings(version, username);
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putString(KEY_VERSION, version).apply();
+                .putString(KEY_VERSION, version)
+                .putString(KEY_USERNAME, username).apply();
 
             status.setText("Starting Minecraft " + version + "… Its assets will download if needed.");
             Intent intent = new Intent(this, android.app.NativeActivity.class);
@@ -188,7 +209,7 @@ public final class LauncherActivity extends Activity {
         return "26.3";
     }
 
-    private void writeSelectedVersion(String version) throws Exception {
+    private void writeLaunchSettings(String version, String username) throws Exception {
         File launchFile = new File(getFilesDir(), "launch.txt");
         List<String> words = new ArrayList<>();
         if (launchFile.isFile()) {
@@ -200,15 +221,17 @@ public final class LauncherActivity extends Activity {
         List<String> updated = new ArrayList<>();
         for (int i = 0; i < words.size(); i++) {
             String word = words.get(i);
-            if ("--version".equals(word)) {
+            if ("--version".equals(word) || "--username".equals(word)) {
                 if (i + 1 < words.size()) i++;
                 continue;
             }
-            if (word.startsWith("--version=")) continue;
+            if (word.startsWith("--version=") || word.startsWith("--username=")) continue;
             updated.add(word);
         }
         updated.add("--version");
         updated.add(version);
+        updated.add("--username");
+        updated.add(username);
 
         try (FileOutputStream out = new FileOutputStream(launchFile, false)) {
             out.write(String.join(" ", updated).getBytes(StandardCharsets.UTF_8));
