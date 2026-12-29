@@ -114,7 +114,7 @@ public final class LauncherActivity extends Activity {
         content.addView(unavailable, matchWrap());
 
         TextView performance = new TextView(this);
-        performance.setText("MOBILE PERFORMANCE\\nFresh Android settings start at 8-chunk render distance, 8-chunk simulation distance, distant chunk LOD at 16 chunks, and a 60 FPS cap. You can change these in Video Settings. Existing rendering already includes GPU chunk frustum culling, cave/section occlusion, entity frustum-and-distance culling, and block-face occlusion.");
+        performance.setText("MOBILE PERFORMANCE\nFresh Android settings start at 8-chunk render distance, 8-chunk simulation distance, distant chunk LOD at 16 chunks, and a 60 FPS cap. You can change these in Video Settings. Existing rendering already includes GPU chunk frustum culling, cave/section occlusion, entity frustum-and-distance culling, and block-face occlusion.");
         performance.setTextSize(13);
         performance.setPadding(0, dp(16), 0, 0);
         content.addView(performance, matchWrap());
